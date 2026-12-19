@@ -1,5 +1,5 @@
 #include "common/node_config.hpp"
-#include "metadata/metadata_node.hpp"
+#include "metadata/raft_node.hpp"
 #include <algorithm>
 #include <iostream>
 #include <cstdlib>
@@ -18,27 +18,25 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    // Collect all metadata nodes (id >= 11), sorted by id
     auto allNodes = config.getAllNodes();
     std::vector<dfs::common::NodeInfo> metadataNodes;
     for (const auto& n : allNodes) {
         if (n.id >= 11) metadataNodes.push_back(n);
     }
     std::sort(metadataNodes.begin(), metadataNodes.end(),
-              [](const dfs::common::NodeInfo& a, const dfs::common::NodeInfo& b) { return a.id < b.id; });
+              [](const dfs::common::NodeInfo& a, const dfs::common::NodeInfo& b) {
+                  return a.id < b.id;
+              });
 
-    std::string nextIp;
-    int nextPort = -1;
-    for (size_t i = 0; i < metadataNodes.size(); ++i) {
-        if (metadataNodes[i].id == nodeId) {
-            if (i + 1 < metadataNodes.size()) {
-                nextIp = metadataNodes[i + 1].host;
-                nextPort = metadataNodes[i + 1].port;
-            }
-            break;
-        }
+    // Peers = all other metadata nodes
+    std::vector<std::string> peers;
+    for (const auto& n : metadataNodes) {
+        if (n.id != nodeId) peers.push_back(n.getAddress());
     }
 
-    dfs::metadata::MetadataNode node(nextIp, nextPort);
+    // nodeId = port (unique per node, used as Raft node identity)
+    dfs::metadata::RaftNode node(myNode.port, peers);
     node.start(myNode.port);
     return 0;
 }

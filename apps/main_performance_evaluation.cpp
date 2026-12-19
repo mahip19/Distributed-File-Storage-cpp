@@ -21,7 +21,7 @@ static void startStorageNode(int port) {
 
 static void startMetadataNode(int port, const std::string& nextIp, int nextPort) {
     std::thread([port, nextIp, nextPort]() {
-        dfs::metadata::MetadataNode node(nextIp, nextPort);
+        dfs::metadata::MetadataNode node(nextIp, nextPort, "", -1, {});
         node.start(port);
     }).detach();
 }

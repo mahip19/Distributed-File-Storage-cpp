@@ -51,6 +51,17 @@ std::vector<std::string> ConsistentHash::getNodesForKey(const std::string& key, 
     return nodes;
 }
 
+int ConsistentHash::keyPosition(const std::string& key) const {
+    return hashKey(key);
+}
+
+std::vector<std::pair<int, std::string>> ConsistentHash::ringPositions() const {
+    std::vector<std::pair<int, std::string>> out;
+    out.reserve(ring_.size());
+    for (const auto& p : ring_) out.emplace_back(p.first, p.second);
+    return out;
+}
+
 std::vector<std::string> ConsistentHash::getAllNodes() const {
     std::vector<std::string> out;
     for (const auto& p : ring_) out.push_back(p.second);

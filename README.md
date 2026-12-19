@@ -39,6 +39,46 @@ The system is organized into three distinct layers: **Client**, **Metadata (Chai
 *   **Concurrency**: Server nodes use a custom thread pool to handle multiple concurrent connections.
 *   **Integrity**: Verifies file integrity using SHA-256 hashing upon download.
 
+## Web Dashboard
+
+A browser dashboard makes the system's internals **visible**: drop in a file and
+watch it split into 1 MB chunks, see each chunk's content-ID (SHA-256), and see
+exactly which storage nodes hold the primary and replica of every chunk — plotted
+live on the consistent-hash ring. The same view works for any already-stored file,
+so you can inspect placement before a download.
+
+**Architecture** — the browser never speaks the raw TCP protocol. A small,
+all-C++ **gateway** (`apps/main_gateway.cpp`) embeds the header-only
+[cpp-httplib](https://github.com/yhirose/cpp-httplib) server, reuses the existing
+`dfs::client::Client`, and exposes a JSON API. No protocol logic is duplicated.
+
+```
+Browser (React + D3)  ──HTTP/JSON──►  C++ gateway  ──existing TCP──►  Raft metadata
+  ring · chunk map · node panels        (out/gateway)                 storage ring
+```
+
+**Run it (one command):**
+
+```bash
+./scripts/demo.sh          # builds everything, boots the cluster + gateway
+# open http://127.0.0.1:8080
+./scripts/stop_cluster.sh  # tear down
+```
+
+For UI development with hot reload: `cd web && npm run dev` (proxies `/api` to the
+gateway on :8080), then open http://127.0.0.1:5173.
+
+**Gateway API:**
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET`  | `/api/topology` | storage + metadata nodes, ring positions, live health/Raft role |
+| `GET`  | `/api/files` | list stored files |
+| `POST` | `/api/upload` | upload a file → returns full chunk→node placement |
+| `GET`  | `/api/files/:name/placement` | placement for an existing file |
+| `GET`  | `/api/download/:name` | download & reconstruct a file |
+| `DELETE` | `/api/files/:name` | delete a file |
+
 ## Performance Evaluation
 
 The system was evaluated using two primary metrics: **Scalability** and **Throughput**.

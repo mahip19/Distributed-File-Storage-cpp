@@ -12,14 +12,15 @@
 
 static void startStorageNode(int port) {
     std::thread([](int p) {
-        dfs::storage::StorageNode node;
+        dfs::storage::StorageNode node;  // no peers in test — isolated
         node.start(p);
     }, port).detach();
 }
 
-static void startMetadataNode(int port, const std::string& nextIp, int nextPort) {
-    std::thread([port, nextIp, nextPort]() {
-        dfs::metadata::MetadataNode node(nextIp, nextPort);
+static void startMetadataNode(int port, const std::string& nextIp, int nextPort,
+                               const std::string& prevIp = "", int prevPort = -1) {
+    std::thread([port, nextIp, nextPort, prevIp, prevPort]() {
+        dfs::metadata::MetadataNode node(nextIp, nextPort, prevIp, prevPort, {});
         node.start(port);
     }).detach();
 }

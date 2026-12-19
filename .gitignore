@@ -1,0 +1,24 @@
+# build artifacts
+*.o
+out/logs/
+out/cluster.pids
+
+# web
+web/node_modules/
+web/dist/
+web/.tsnode/
+web/*.tsbuildinfo
+
+# os / editor
+.DS_Store
+
+# runtime
+/tmp/dfs_gateway/
+performance_evaluation.txt
+
+# build outputs (rebuild with `make`)
+out/
+src/**/*.o
+
+# local scratch space for manual tests
+.scratch/

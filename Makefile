@@ -1,6 +1,16 @@
 # Makefile for C++ Distributed File Storage (no CMake required)
 # Requires: C++17 compiler, OpenSSL (openssl-dev / libssl-dev)
 
+# On macOS, prefer the standalone Command Line Tools over whatever Xcode is
+# selected system-wide (xcode-select), so this project builds even when Xcode's
+# linker lags behind the installed SDK. Scoped to this Makefile only; Xcode
+# stays the system default. Override with: make DEVELOPER_DIR=<path>
+ifeq ($(shell uname -s),Darwin)
+  ifneq ($(wildcard /Library/Developer/CommandLineTools/usr/bin/ld),)
+    export DEVELOPER_DIR ?= /Library/Developer/CommandLineTools
+  endif
+endif
+
 CXX ?= g++
 CXXFLAGS = -std=c++17 -Wall -I src -O2
 LDFLAGS =
@@ -10,10 +20,10 @@ COMMON = $(SRC)/common/chunk.cpp $(SRC)/common/file_utils.cpp $(SRC)/common/hash
 NETWORK = $(SRC)/network/tcp_client.cpp $(SRC)/network/tcp_server.cpp
 DHT = $(SRC)/dht/consistent_hash.cpp
 CORE_OBJS = $(COMMON:.cpp=.o) $(NETWORK:.cpp=.o) $(DHT:.cpp=.o)
-NODES_OBJS = $(SRC)/storage/storage_node.o $(SRC)/metadata/metadata_node.o
+NODES_OBJS = $(SRC)/storage/storage_node.o $(SRC)/metadata/metadata_node.o $(SRC)/metadata/raft_node.o
 CLIENT_OBJS = $(SRC)/client/client.o $(SRC)/client/verify_files.o
 
-all: build_dir storage_node metadata_node client verify_files system_tests performance_experiments performance_evaluation
+all: build_dir storage_node metadata_node client verify_files system_tests performance_experiments performance_evaluation raft_demo gateway
 
 build_dir:
 	@mkdir -p out
@@ -49,10 +59,17 @@ performance_experiments: $(CORE_OBJS) $(NODES_OBJS) $(CLIENT_OBJS)
 performance_evaluation: $(CORE_OBJS) $(NODES_OBJS) $(CLIENT_OBJS)
 	$(CXX) $(CXXFLAGS) apps/main_performance_evaluation.cpp $(CORE_OBJS) $(NODES_OBJS) $(CLIENT_OBJS) -o out/performance_evaluation $(LDFLAGS) -pthread
 
+raft_demo: $(CORE_OBJS) $(NODES_OBJS) $(CLIENT_OBJS)
+	$(CXX) $(CXXFLAGS) apps/main_raft_demo.cpp $(CORE_OBJS) $(NODES_OBJS) $(CLIENT_OBJS) -o out/raft_demo $(LDFLAGS) -pthread
+
+# Web/JSON gateway (embeds header-only cpp-httplib from third_party/)
+gateway: $(CORE_OBJS) $(CLIENT_OBJS)
+	$(CXX) $(CXXFLAGS) -I third_party apps/main_gateway.cpp $(CORE_OBJS) $(CLIENT_OBJS) -o out/gateway $(LDFLAGS) -pthread
+
 clean:
-	rm -f $(CORE_OBJS) $(NODES_OBJS) $(CLIENT_OBJS) out/storage_node out/metadata_node out/client out/verify_files out/system_tests out/performance_experiments out/performance_evaluation
+	rm -f $(CORE_OBJS) $(NODES_OBJS) $(CLIENT_OBJS) out/storage_node out/metadata_node out/client out/verify_files out/system_tests out/performance_experiments out/performance_evaluation out/raft_demo out/gateway
 
 test: system_tests
 	./out/system_tests
 
-.PHONY: all build_dir clean test storage_node metadata_node client verify_files system_tests performance_experiments performance_evaluation
+.PHONY: all build_dir clean test storage_node metadata_node client verify_files system_tests performance_experiments performance_evaluation raft_demo gateway
